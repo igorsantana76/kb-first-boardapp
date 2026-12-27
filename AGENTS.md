@@ -1,0 +1,169 @@
+# AGENTS.md — KeyBoard agent contract
+
+KeyBoard is a lightweight, **keyboard-first** Kanban/Scrum web app with full
+parity for mouse and touch. This file is the contract every human or AI agent
+follows when changing the repository. Read it before touching code.
+
+## 1. Architecture at a glance
+
+| Path | Responsibility |
+|------|----------------|
+| `backend/` | Rust (stable) API: Axum + Tokio + SQLx (SQLite) + Utoipa/Scalar |
+| `frontend/` | Svelte 5 (Runes only) + Vite + strict TypeScript SPA |
+| `e2e/` | Playwright (Chromium) end-to-end suite (keyboard, mouse, touch) |
+| `docs/` | Architecture, design system, ubiquitous language, ADRs and **specs** |
+| `docs/specs/` | Spec-Driven Development source of truth (`NNN-name.md`) |
+| `.github/workflows/` | CI (backend, frontend, e2e) and tag-gated release template |
+| `Makefile` | Single entry point for setup, dev, tests, lint and build |
+
+Data flows in one direction: request → `routes/*` (validation, HTTP, SQL) →
+`models/*` (shapes shared with OpenAPI) → SQLite. Pure logic lives in
+`domain/` (currently fractional positioning). Frontend components never call
+`fetch`; only `src/lib/api/client.ts` does.
+
+## 2. Spec-Driven Development (SDD) — mandatory workflow
+
+No ad-hoc schema or endpoint drift. For **every** feature or behaviour change:
+
+1. **Spec first.** Create `docs/specs/NNN-kebab-name.md` from
+   `docs/specs/000-template.md` (next free number) or update the existing spec
+   that owns the behaviour. Write/review it *before* writing feature code.
+   State context, goals, non-goals, data model, API contract, keyboard/mouse/
+   touch UX, edge cases and acceptance criteria.
+2. **Glossary.** Add or adjust domain terms in `docs/ubiquitous-language.md`
+   (English for code/API, Portuguese for docs/UI).
+3. **Data model.** Add a new migration under `backend/migrations/`
+   (`NNNN_description.sql`). **Never edit or delete an applied migration** —
+   SQLx checksums them. Migrations must keep `foreign_keys` and indexes in
+   mind.
+4. **Backend.** Implement/extend routes, models and domain logic. Every route
+   change must update its `#[utoipa::path]` annotation (params, request body,
+   responses, error bodies) so `/openapi.json` and `/scalar` stay accurate.
+5. **Frontend.** Implement the UX in `frontend/src`, keeping the keyboard
+   engine in `src/lib/keyboard/shortcuts.ts` as pure, unit-tested functions.
+6. **Tests.** Add unit tests (Rust `--lib`, Vitest), integration tests against
+   a real temporary SQLite database, and Playwright coverage for user-visible
+   flows. New keyboard shortcuts need E2E proof.
+7. **Docs.** Update `README.md` (Portuguese), the relevant `docs/*.md`, and
+   the spec's status/acceptance criteria.
+8. **Verify.** `make lint`, `make test`, `make test-e2e` (or `make demo`) must
+   all pass before a task is considered done.
+
+## 3. Backend rules (`backend/`)
+
+- Rust stable, idiomatic code; `cargo fmt` and `cargo clippy --all-targets -- -D warnings` clean.
+- **Zero `unwrap()`, `expect()` or `panic!` in request handlers.** Return
+  `Result<_, AppError>`; map database errors with `?` (see `src/error.rs`).
+- **SQLx parameterized queries only** (`?` placeholders + `.bind(...)`). Never
+  interpolate user input into SQL strings.
+- SQLite is always opened through `db::connect`/`db::init`: `journal_mode=WAL`,
+  `foreign_keys=ON`, `busy_timeout=5000ms`, `synchronous=NORMAL`. Write
+  transactions start with `BEGIN IMMEDIATE` (`pool.begin_with(...)`).
+- Every handler is documented with `#[utoipa::path(...)]`: tag, operation id,
+  params, `request_body`, and every status it can return (with `body =
+  ErrorResponse` for errors). Register new routers with `OpenApiRouter` and
+  `routes!(...)`.
+- All request bodies go through `ApiJson<T>` so malformed JSON, wrong types and
+  invalid enums return **400** with the `{ "error": { "code", "message" } }`
+  envelope. Clients distinguish errors by `code` (`bad_request`, `not_found`,
+  `conflict`, `internal_error`), not by parsing messages.
+- Validate and trim input with helpers in `src/models/mod.rs`; keep limits
+  (`MAX_*`) there. Positions are `f64` and must be finite; ordering math lives
+  only in `src/domain/positioning.rs` (and its documented frontend mirror).
+- Timestamps are RFC 3339 UTC strings with milliseconds (`routes::now_utc`).
+  IDs are UUID v4 strings. Card codes are `{key_prefix}-{n}` per board and are
+  never reused after deletion.
+- Demo seed (`src/seed.rs`) must stay idempotent and deterministic for E2E.
+- Internal errors are logged with `tracing`; never leak database details to
+  clients.
+
+## 4. Frontend rules (`frontend/`)
+
+- **Svelte 5 Runes only**: `$state`, `$derived`, `$derived.by`, `$effect`,
+  `$props`, `$bindable`. **No legacy syntax**: no `$:`, no `export let`, no
+  `on:click` directives, no `class:` directives (use `class={{ ... }}`), no
+  `<slot>`. No SvelteKit/SSR — pure Vite SPA.
+- Strict TypeScript (`svelte-check` must end with **0 errors and 0 warnings**).
+  Use `import type` for types (`verbatimModuleSyntax`).
+- All HTTP goes through `src/lib/api/client.ts`; types mirror the OpenAPI
+  contract in `src/lib/api/types.ts`. Update both when the API changes.
+- **Keyboard rules live in `src/lib/keyboard/shortcuts.ts`.** `resolveShortcut`
+  and the focus-grid helpers stay pure and unit-tested. Global shortcuts are
+  ignored inside `<input>`, `<textarea>`, `<select>` and
+  `[contenteditable="true"]` — except `Esc`, which always closes the topmost
+  layer. `Ctrl+K`/`Cmd+K` toggles the command palette and is handled before the
+  resolver only so the palette can also be closed from its own input; every
+  other layer keeps it blocked.
+- Focus and layers: when a layer opens (card modal, palette, help, inline
+  quick-create) focus moves into it and Tab is trapped; when it closes, focus
+  returns to the active card/column (`data-focused="true"` +
+  `scrollIntoView`). Mutating shortcuts must not auto-repeat.
+- Accessibility is non-negotiable: semantic buttons, `aria-label` on icon
+  buttons, `role="dialog"` + `aria-modal="true"` + `tabindex="-1"` on modals,
+  `role="status"`/`aria-live` for toasts and WIP warnings, visible
+  `:focus-visible` styles and a keyboard focus ring that is clearly distinct
+  from hover.
+- **Touch targets are at least 44px** (`--tap`) on touch/mobile viewports;
+  inputs use 16px font on mobile to avoid zoom. Every mouse/keyboard action has
+  a touch path (card `←`/`→` buttons, column selector in the card modal).
+- No heavy UI component libraries or CSS frameworks. Styles live in
+  `src/app.css` using the CSS custom properties from `docs/design-system.md`
+  (dark-first, light via `data-theme="light"`).
+- UI copy is **Portuguese (pt-BR)**; code identifiers, API fields and comments
+  are **English**. Keep `data-testid` attributes stable — E2E depends on them.
+- Optimistic updates (card move/reorder) must snapshot state and roll back
+  with a toast on API failure, and must never overwrite a newer optimistic
+  position with a stale response.
+- Board mutations update `currentBoard` in place, keep columns/cards sorted by
+  `position`, and keep `focused` pointing at an existing column/card.
+
+## 5. Testing rules
+
+- Backend unit tests: `cargo test --lib` (positioning math, prefix derivation).
+- Backend integration tests (`backend/tests/api_integration.rs`): real Axum
+  router + real temporary SQLite file with migrations; cover happy paths,
+  validation, 404s, cascades, OpenAPI document and Scalar HTML. Do not mock
+  the database.
+- Frontend unit tests (`frontend/src/__tests__/`): Vitest, pure logic
+  (shortcut resolution, editable-target detection, focus clamping).
+- E2E (`e2e/tests/board.spec.ts`): Playwright Chromium, serial, against a
+  freshly seeded `data/demo.db`; must cover keyboard flows, mouse drag & drop
+  and a mobile touch viewport (390×844) with persistence checks after reload.
+- Never weaken or delete a test to make a change pass; change the spec first
+  if behaviour intentionally changes.
+
+## 6. Standard commands (run from the repository root)
+
+| Command | What it does |
+|---------|--------------|
+| `make setup` | Create `./data`, install frontend/e2e npm deps, install Playwright Chromium |
+| `make dev` | Run backend (`127.0.0.1:3000`) + Vite (`127.0.0.1:5173`) together |
+| `make dev-back` / `make dev-front` | Run one side only |
+| `make test` | `test-unit` + `test-integration` |
+| `make test-e2e` | Fresh seeded DB, backend + frontend, Playwright, cleanup via `trap` |
+| `make demo` | `make test-e2e` + manual exploration URLs |
+| `make lint` | `cargo fmt --check`, `cargo clippy -D warnings`, `svelte-check` |
+| `make build` | `frontend/dist` + release binary `backend/target/release/kb-backend` |
+
+- Default ports are `3000` (API) and `5173` (Vite). They are overridable:
+  `make dev PORT=3100 FRONTEND_PORT=5174` (also works for `test-e2e`, `demo`).
+- Another project may already be using port 3000. **Never kill or disturb
+  processes you did not start.** Pick free ports via `PORT`/`FRONTEND_PORT`.
+- `SEED_DEMO=true make dev` seeds the demo board idempotently.
+- Linux first-time browser setup may need system libraries (Ubuntu 24.04):
+  `sudo apt-get install -y libnss3 libnspr4 libasound2t64`; in CI the step
+  `npx playwright install --with-deps chromium` handles this.
+- Agents must not run `git push`; the owner pushes from their own terminal.
+  Never commit `.env`, `data/`, `node_modules/` or build output.
+
+## 7. Definition of Done
+
+- [ ] Spec created/updated in `docs/specs/NNN-*.md` (status reflects reality).
+- [ ] `docs/ubiquitous-language.md` and `README.md` updated when terms, shortcuts or commands change.
+- [ ] Migration added (never edited) when the schema changes.
+- [ ] OpenAPI annotations updated; `/openapi.json` is valid OpenAPI 3.1 and lists every route/schema.
+- [ ] Backend: no `unwrap`/`expect` in handlers, parameterized SQL, error envelope on every failure path.
+- [ ] Frontend: Runes only, strict TS, a11y (focus trap, restoration, ARIA, `data-focused`), 44px touch targets, Portuguese UI copy.
+- [ ] Unit + integration + E2E tests added/updated and passing.
+- [ ] `make lint`, `make test` and `make test-e2e` (or `make demo`) green.
+- [ ] No secrets, local databases or generated artifacts staged.
