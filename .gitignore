@@ -1,0 +1,28 @@
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Local SQLite databases (created by make setup / make dev)
+data/
+
+# Rust build output
+backend/target/
+
+# Node dependencies and build output
+node_modules/
+frontend/dist/
+frontend/.vite/
+coverage/
+
+# Playwright reports and traces
+e2e/playwright-report/
+e2e/test-results/
+e2e/blob-report/
+
+# Editors and OS files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.log
