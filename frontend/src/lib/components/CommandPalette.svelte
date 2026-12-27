@@ -6,7 +6,13 @@
 
   type PaletteItem =
     | { kind: 'card'; id: string; card: Card; columnName: string }
-    | { kind: 'action'; id: string; action: 'create' | 'help'; label: string; hint: string };
+    | {
+        kind: 'action';
+        id: string;
+        action: 'create' | 'tutorial' | 'help';
+        label: string;
+        hint: string;
+      };
 
   interface Props {
     columns: ColumnDetail[];
@@ -14,11 +20,19 @@
     onClose: () => void;
     onSelectCard: (card: Card) => void;
     onCreateCard: () => void;
+    onOpenTutorial: () => void;
     onOpenHelp: () => void;
   }
 
-  let { columns, focusedColumnName, onClose, onSelectCard, onCreateCard, onOpenHelp }: Props =
-    $props();
+  let {
+    columns,
+    focusedColumnName,
+    onClose,
+    onSelectCard,
+    onCreateCard,
+    onOpenTutorial,
+    onOpenHelp,
+  }: Props = $props();
 
   let query = $state('');
   let activeIndex = $state(0);
@@ -63,6 +77,12 @@
         label: `Criar card em “${columnName || 'coluna focada'}”`,
         hint: 'c',
         terms: ['criar', 'novo', 'card', 'create', 'new'],
+      },
+      {
+        action: 'tutorial' as const,
+        label: 'Abrir tutorial guiado',
+        hint: '▶',
+        terms: ['tutorial', 'guiado', 'tour', 'onboarding'],
       },
       {
         action: 'help' as const,
@@ -113,6 +133,8 @@
       onSelectCard(item.card);
     } else if (item.action === 'create') {
       onCreateCard();
+    } else if (item.action === 'tutorial') {
+      onOpenTutorial();
     } else {
       onOpenHelp();
     }
@@ -215,7 +237,7 @@
               <kbd class="kbd-hint">↵</kbd>
             {:else}
               <span class="palette-item-icon" aria-hidden="true">
-                {item.action === 'create' ? '+' : '?'}
+                {item.action === 'create' ? '+' : item.action === 'tutorial' ? '▶' : '?'}
               </span>
               <span class="palette-item-body">
                 <span class="palette-item-title">{item.label}</span>

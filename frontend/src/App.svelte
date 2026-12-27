@@ -23,6 +23,7 @@
   import CardModal from './lib/components/CardModal.svelte';
   import CommandPalette from './lib/components/CommandPalette.svelte';
   import ShortcutHelpModal from './lib/components/ShortcutHelpModal.svelte';
+  import TutorialOverlay from './lib/components/TutorialOverlay.svelte';
 
   type Theme = 'dark' | 'light';
   type ToastKind = 'info' | 'error' | 'success';
@@ -30,6 +31,7 @@
 
   const BOARD_HASH_PREFIX = '#/board/';
   const THEME_STORAGE_KEY = 'kb-theme';
+  const TUTORIAL_STORAGE_KEY = 'kb-tutorial-v1';
   const dateFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
   // ---- routing & server data ------------------------------------------------
@@ -45,10 +47,15 @@
   let editingCardId = $state<string | null>(null);
   let paletteOpen = $state(false);
   let helpOpen = $state(false);
+  let tutorialOpen = $state(false);
   let draggingCardId = $state<string | null>(null);
 
   let layerOpen = $derived(
-    paletteOpen || helpOpen || editingCardId !== null || quickCreateColumnId !== null,
+    paletteOpen ||
+      helpOpen ||
+      tutorialOpen ||
+      editingCardId !== null ||
+      quickCreateColumnId !== null,
   );
 
   let editingCard = $derived.by(() => {
@@ -146,6 +153,8 @@
       for (const column of detail.columns) sortByPosition(column.cards);
       currentBoard = detail;
       focused = initialFocus(detail);
+      // First visit to any board: walk the user through the keyboard basics.
+      if (!hasSeenTutorial()) startTutorial();
     } catch (error) {
       loadError =
         error instanceof ApiError && error.status === 404
@@ -164,11 +173,32 @@
   }
 
   function resetLayers() {
+    if (tutorialOpen) {
+      tutorialOpen = false;
+      markTutorialSeen();
+    }
     quickCreateColumnId = null;
     editingCardId = null;
     paletteOpen = false;
     helpOpen = false;
     draggingCardId = null;
+  }
+
+  function hasSeenTutorial(): boolean {
+    try {
+      return localStorage.getItem(TUTORIAL_STORAGE_KEY) === 'done';
+    } catch {
+      // Without storage we cannot remember the choice: never auto-open.
+      return true;
+    }
+  }
+
+  function markTutorialSeen() {
+    try {
+      localStorage.setItem(TUTORIAL_STORAGE_KEY, 'done');
+    } catch {
+      // Ignore storage failures.
+    }
   }
 
   // ============================================================================
@@ -315,7 +345,9 @@
       event.key.toLowerCase() === 'k';
     if (paletteCombo) {
       if (route.view !== 'board' || !currentBoard) return;
-      if (editingCardId !== null || helpOpen || quickCreateColumnId !== null) return;
+      if (editingCardId !== null || helpOpen || tutorialOpen || quickCreateColumnId !== null) {
+        return;
+      }
       event.preventDefault();
       togglePalette();
       return;
@@ -393,6 +425,7 @@
   function closeTopLayer() {
     if (paletteOpen) paletteOpen = false;
     else if (helpOpen) helpOpen = false;
+    else if (tutorialOpen) closeTutorial();
     else if (editingCardId !== null) editingCardId = null;
     else if (quickCreateColumnId !== null) quickCreateColumnId = null;
   }
@@ -406,7 +439,7 @@
       paletteOpen = false;
       return;
     }
-    if (editingCardId !== null || helpOpen) return;
+    if (editingCardId !== null || helpOpen || tutorialOpen) return;
     quickCreateColumnId = null;
     paletteOpen = true;
   }
@@ -416,11 +449,36 @@
     quickCreateColumnId = null;
     editingCardId = null;
     paletteOpen = false;
+    tutorialOpen = false;
     helpOpen = true;
   }
 
   function closeHelp() {
     helpOpen = false;
+  }
+
+  function startTutorial() {
+    if (!currentBoard) return;
+    quickCreateColumnId = null;
+    editingCardId = null;
+    paletteOpen = false;
+    helpOpen = false;
+    tutorialOpen = true;
+  }
+
+  function closeTutorial() {
+    tutorialOpen = false;
+    markTutorialSeen();
+  }
+
+  function openTutorialFromPalette() {
+    paletteOpen = false;
+    startTutorial();
+  }
+
+  function openTutorialFromHelp() {
+    helpOpen = false;
+    startTutorial();
   }
 
   function openCardModal(cardId: string) {
@@ -978,6 +1036,7 @@
         onCreateColumn={createColumn}
         onUpdateColumn={updateColumn}
         onDeleteColumn={deleteColumn}
+        onStartTutorial={startTutorial}
       />
     {/if}
   </main>
@@ -990,6 +1049,7 @@
     onClose={() => (paletteOpen = false)}
     onSelectCard={selectPaletteCard}
     onCreateCard={createFromPalette}
+    onOpenTutorial={openTutorialFromPalette}
     onOpenHelp={openHelpFromPalette}
   />
 {/if}
@@ -1008,7 +1068,11 @@
 {/if}
 
 {#if helpOpen}
-  <ShortcutHelpModal onClose={closeHelp} />
+  <ShortcutHelpModal onClose={closeHelp} onStartTutorial={openTutorialFromHelp} />
+{/if}
+
+{#if tutorialOpen}
+  <TutorialOverlay onClose={closeTutorial} />
 {/if}
 
 {#if toast}

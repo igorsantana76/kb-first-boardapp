@@ -39,6 +39,12 @@ async function openDemoBoard(page: Page): Promise<void> {
   await tile.click();
   await expect(page.getByTestId('board-columns')).toBeVisible();
   await expect(page.locator('[data-testid="column"]')).toHaveCount(SEEDED_COLUMNS.length);
+
+  // First visit in this browser context: dismiss the guided tutorial.
+  const skipTutorial = page.getByTestId('tutorial-skip');
+  await expect(skipTutorial).toBeVisible();
+  await skipTutorial.click();
+  await expect(page.getByTestId('tutorial')).toHaveCount(0);
 }
 
 /** Presses `c`, types the title and submits with Enter. Returns the new code. */
@@ -291,5 +297,99 @@ test.describe('KeyBoard — fatia vertical 001', () => {
     await page.reload();
     await expect(column(page, 'To Do').locator('[data-testid="card"][data-card-code="KB-2"]')).toBeVisible();
     await expect(column(page, 'Backlog').locator('[data-testid="card"][data-card-code="KB-2"]')).toHaveCount(0);
+  });
+
+  test('7. colinha de atalhos e tutorial guiado', async ({ page }) => {
+    await page.goto('/');
+    const tile = page.locator('[data-testid="board-tile"]', { hasText: 'KeyBoard MVP' });
+    await expect(tile).toBeVisible();
+    await tile.click();
+    await expect(page.locator('[data-testid="column"]')).toHaveCount(SEEDED_COLUMNS.length);
+
+    // First visit in this browser context: the tutorial opens by itself.
+    const tutorial = page.getByTestId('tutorial');
+    const nextButton = page.getByTestId('tutorial-next');
+    await expect(tutorial).toBeVisible();
+    await expect(page.getByTestId('tutorial-step')).toHaveText('Passo 1 de 6');
+    await expect(page.getByTestId('tutorial-prev')).toBeDisabled();
+    await expect(nextButton).toBeFocused();
+    await expect(page.locator('.tutorial-spotlight')).toBeVisible();
+
+    // Advance with the button, then with the keyboard (→ / ←).
+    await nextButton.click();
+    await expect(page.getByTestId('tutorial-step')).toHaveText('Passo 2 de 6');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('tutorial-step')).toHaveText('Passo 3 de 6');
+    await expect(page.getByTestId('tutorial-title')).toHaveText('Crie um card em segundos');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByTestId('tutorial-step')).toHaveText('Passo 2 de 6');
+
+    // Esc closes it and restores focus to the active card.
+    await page.keyboard.press('Escape');
+    await expect(tutorial).toHaveCount(0);
+    await expectFocusedCardCode(page, 'KB-1');
+
+    // Seen flag persisted: reloading no longer auto-opens the tutorial.
+    await page.reload();
+    await expect(page.locator('[data-testid="column"]')).toHaveCount(SEEDED_COLUMNS.length);
+    await expect(tutorial).toHaveCount(0);
+    await expectFocusedCardCode(page, 'KB-1');
+
+    // Cheat sheet: expanded by default on desktop, with every shortcut.
+    const cheatsheet = page.getByTestId('cheatsheet');
+    await expect(cheatsheet).toHaveAttribute('data-expanded', 'true');
+    await expect(cheatsheet.getByTestId('cheatsheet-item')).toHaveCount(11);
+    const expectedItems = [
+      { keys: 'h ←', description: 'coluna anterior' },
+      { keys: 'l →', description: 'próxima coluna' },
+      { keys: 'k ↑', description: 'card acima' },
+      { keys: 'j ↓', description: 'card abaixo' },
+      { keys: 'Shift h/l', description: 'mover de coluna' },
+      { keys: 'Shift k/j', description: 'reordenar na coluna' },
+      { keys: 'c', description: 'criar card' },
+      { keys: 'Enter', description: 'abrir card' },
+      { keys: 'Ctrl K', description: 'paleta (⌘K no Mac)' },
+      { keys: '?', description: 'ajuda completa' },
+      { keys: 'Esc', description: 'fechar camada' },
+    ];
+    for (const expected of expectedItems) {
+      const item = cheatsheet.locator(
+        `[data-testid="cheatsheet-item"][data-keys="${expected.keys}"]`,
+      );
+      await expect(item).toContainText(expected.description);
+    }
+
+    // Collapsing the cheat sheet persists across reloads.
+    await page.getByTestId('cheatsheet-toggle').click();
+    await expect(cheatsheet).toHaveAttribute('data-expanded', 'false');
+    await expect(page.getByTestId('cheatsheet-list')).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('[data-testid="column"]')).toHaveCount(SEEDED_COLUMNS.length);
+    await expect(page.getByTestId('cheatsheet')).toHaveAttribute('data-expanded', 'false');
+    await expect(page.getByTestId('cheatsheet-list')).toHaveCount(0);
+
+    // Reopen the tutorial from the cheat sheet and walk to the end.
+    await page.getByTestId('cheatsheet-tutorial').click();
+    await expect(tutorial).toBeVisible();
+    await expect(page.getByTestId('tutorial-step')).toHaveText('Passo 1 de 6');
+    for (let step = 2; step <= 6; step += 1) {
+      await page.getByTestId('tutorial-next').click();
+      await expect(page.getByTestId('tutorial-step')).toHaveText(`Passo ${step} de 6`);
+    }
+    await expect(page.getByTestId('tutorial-next')).toHaveText('Concluir');
+    await page.getByTestId('tutorial-next').click();
+    await expect(tutorial).toHaveCount(0);
+    await expectFocusedCardCode(page, 'KB-1');
+
+    // The command palette also offers the guided tutorial.
+    await page.keyboard.press('Control+k');
+    const palette = page.getByTestId('command-palette');
+    await expect(palette).toBeVisible();
+    await expect(
+      palette.locator('[data-testid="palette-item"]', { hasText: 'Abrir tutorial guiado' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(palette).toBeHidden();
+    await expectFocusedCardCode(page, 'KB-1');
   });
 });

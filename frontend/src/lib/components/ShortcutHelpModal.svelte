@@ -5,9 +5,10 @@
 
   interface Props {
     onClose: () => void;
+    onStartTutorial: () => void;
   }
 
-  let { onClose }: Props = $props();
+  let { onClose, onStartTutorial }: Props = $props();
 
   let dialogElement = $state<HTMLDivElement>();
   let closeButton = $state<HTMLButtonElement>();
@@ -122,15 +123,25 @@
 
     <footer class="modal-header shortcuts-footer">
       <span class="muted shortcut-footer-hint">Pressione <kbd>Esc</kbd> para fechar e voltar ao card.</span>
-      <button
-        type="button"
-        class="button button--primary"
-        bind:this={closeButton}
-        onclick={onClose}
-        data-testid="shortcut-help-close"
-      >
-        Fechar
-      </button>
+      <div class="shortcuts-footer-actions">
+        <button
+          type="button"
+          class="button button--ghost"
+          onclick={onStartTutorial}
+          data-testid="shortcut-help-tutorial"
+        >
+          <span aria-hidden="true">▶</span> Tutorial guiado
+        </button>
+        <button
+          type="button"
+          class="button button--primary"
+          bind:this={closeButton}
+          onclick={onClose}
+          data-testid="shortcut-help-close"
+        >
+          Fechar
+        </button>
+      </div>
     </footer>
   </div>
 </div>

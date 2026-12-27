@@ -4,6 +4,7 @@
   import type { BoardDetail, UpdateColumnPayload } from '../api/types';
   import type { FocusTarget } from '../keyboard/shortcuts';
   import Column from './Column.svelte';
+  import ShortcutCheatsheet from './ShortcutCheatsheet.svelte';
 
   interface Props {
     board: BoardDetail;
@@ -22,6 +23,7 @@
     onCreateColumn: (name: string, wipLimit: number | null) => Promise<boolean>;
     onUpdateColumn: (columnId: string, patch: UpdateColumnPayload) => Promise<boolean>;
     onDeleteColumn: (columnId: string) => Promise<boolean>;
+    onStartTutorial: () => void;
   }
 
   let {
@@ -41,6 +43,7 @@
     onCreateColumn,
     onUpdateColumn,
     onDeleteColumn,
+    onStartTutorial,
   }: Props = $props();
 
   let addingColumn = $state(false);
@@ -147,54 +150,58 @@
     {/if}
   </div>
 
-  <div class="add-column">
-    {#if addingColumn}
-      <form class="add-column-form panel" onsubmit={submitAddColumn} data-testid="add-column-form">
-        <label class="field">
-          <span>Nome da coluna</span>
-          <input
-            bind:this={columnNameInput}
-            bind:value={columnName}
-            maxlength="120"
-            placeholder="Ex.: Revisão"
-            required
-            onkeydown={handleAddColumnKeydown}
-          />
-        </label>
-        <label class="field">
-          <span>Limite de WIP <small>(opcional)</small></span>
-          <input
-            bind:value={columnWip}
-            inputmode="numeric"
-            placeholder="Ex.: 3"
-            onkeydown={handleAddColumnKeydown}
-          />
-        </label>
-        {#if columnError}<p class="form-error" role="alert">{columnError}</p>{/if}
-        <div class="add-column-actions">
-          <button
-            type="submit"
-            class="button button--primary button--small"
-            disabled={savingColumn}
-            data-testid="add-column-submit"
-          >
-            {savingColumn ? 'Criando…' : 'Adicionar coluna'}
-          </button>
-          <button type="button" class="button button--ghost button--small" onclick={cancelAddColumn}>
-            Cancelar
-          </button>
-        </div>
-      </form>
-    {:else}
-      <button
-        type="button"
-        class="add-column-button"
-        bind:this={addColumnButton}
-        onclick={startAddColumn}
-        data-testid="add-column-button"
-      >
-        + Nova coluna
-      </button>
-    {/if}
+  <div class="board-footer">
+    <div class="add-column">
+      {#if addingColumn}
+        <form class="add-column-form panel" onsubmit={submitAddColumn} data-testid="add-column-form">
+          <label class="field">
+            <span>Nome da coluna</span>
+            <input
+              bind:this={columnNameInput}
+              bind:value={columnName}
+              maxlength="120"
+              placeholder="Ex.: Revisão"
+              required
+              onkeydown={handleAddColumnKeydown}
+            />
+          </label>
+          <label class="field">
+            <span>Limite de WIP <small>(opcional)</small></span>
+            <input
+              bind:value={columnWip}
+              inputmode="numeric"
+              placeholder="Ex.: 3"
+              onkeydown={handleAddColumnKeydown}
+            />
+          </label>
+          {#if columnError}<p class="form-error" role="alert">{columnError}</p>{/if}
+          <div class="add-column-actions">
+            <button
+              type="submit"
+              class="button button--primary button--small"
+              disabled={savingColumn}
+              data-testid="add-column-submit"
+            >
+              {savingColumn ? 'Criando…' : 'Adicionar coluna'}
+            </button>
+            <button type="button" class="button button--ghost button--small" onclick={cancelAddColumn}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      {:else}
+        <button
+          type="button"
+          class="add-column-button"
+          bind:this={addColumnButton}
+          onclick={startAddColumn}
+          data-testid="add-column-button"
+        >
+          + Nova coluna
+        </button>
+      {/if}
+    </div>
+
+    <ShortcutCheatsheet {onStartTutorial} />
   </div>
 </div>
