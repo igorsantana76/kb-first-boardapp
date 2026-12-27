@@ -621,7 +621,9 @@
         position,
       });
       const current = findColumn(cardId);
-      if (current) {
+      // Reconcile with the server only if no newer optimistic move replaced
+      // this position while the request was in flight.
+      if (current && current.card.position === position) {
         current.card.position = saved.position;
         current.card.updated_at = saved.updated_at;
         if (current.column.id === targetColumn.id) sortByPosition(current.column.cards);
