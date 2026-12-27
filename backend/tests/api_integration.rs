@@ -34,7 +34,7 @@ impl TestApp {
 
         let app = build_router(
             AppState { pool: pool.clone() },
-            &["http://localhost:5173".to_string()],
+            &["http://localhost:5174".to_string()],
         );
 
         Self {

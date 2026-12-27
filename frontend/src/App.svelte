@@ -130,7 +130,7 @@
     try {
       boards = await api.listBoards();
     } catch {
-      loadError = 'Não foi possível carregar os boards. Verifique se o backend está rodando em http://127.0.0.1:3000.';
+      loadError = 'Não foi possível carregar os boards. Verifique se o backend está rodando em http://127.0.0.1:3100.';
     } finally {
       loading = false;
     }

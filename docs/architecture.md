@@ -359,7 +359,7 @@ frontend no binário:
    anexá-lo a uma GitHub Release.
 
 Até lá, para servir o SPA separado do backend, defina `VITE_API_BASE_URL` no
-build do frontend (ex.: `http://127.0.0.1:3000`) e mantenha a origem do
+build do frontend (ex.: `http://127.0.0.1:3100`) e mantenha a origem do
 frontend em `CORS_ORIGINS`.
 
 ## 11. Decisões e próximos passos

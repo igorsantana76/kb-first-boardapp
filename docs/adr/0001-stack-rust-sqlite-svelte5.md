@@ -65,7 +65,8 @@ containers obrigatórios, sem Node em produção).
    - Roda contra backend + Vite reais com um banco SQLite novo e semeado.
 
 6. **Makefile como entrada única** (`make setup`, `dev`, `test`, `test-e2e`,
-   `demo`, `lint`, `build`), com portas padrão 3000/5173 sobrescrevíveis.
+   `demo`, `lint`, `build`), com portas padrão 3100/5174 (fora das usuais
+   3000/5173) sobrescrevíveis por `PORT`/`FRONTEND_PORT`.
 
 ## Alternativas consideradas
 

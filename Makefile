@@ -19,8 +19,10 @@ DATA_DIR := data
 # Overridable from the environment or command line, e.g. `SEED_DEMO=true make dev`.
 DATABASE_URL ?= sqlite://./$(DATA_DIR)/dev.db
 HOST ?= 127.0.0.1
-PORT ?= 3000
-FRONTEND_PORT ?= 5173
+# Defaults avoid port 3000/5173, often taken by other local projects.
+# Override freely: make dev PORT=3200 FRONTEND_PORT=5180
+PORT ?= 3100
+FRONTEND_PORT ?= 5174
 SEED_DEMO ?= false
 RUST_LOG ?= kb_backend=info,tower_http=info
 
@@ -49,7 +51,7 @@ help:
 	@echo "  make clean             Remove artefatos locais (bancos, dist, relatórios)"
 	@echo ""
 	@echo "Exemplos: SEED_DEMO=true make dev"
-	@echo "          Portas ocupadas? make dev PORT=3100 FRONTEND_PORT=5174"
+	@echo "          Portas ocupadas? make dev PORT=3200 FRONTEND_PORT=5180"
 	@echo "          (vale para dev, test-e2e e demo: as URLs acompanham as portas)"
 
 # ---------------------------------------------------------------------------
@@ -122,7 +124,7 @@ test-e2e:
 			if ! kill -0 "$$pid" 2>/dev/null; then
 				echo "ERRO: $$name (pid $$pid) encerrou antes de ficar pronto em $$url." >&2
 				echo "      A porta pode estar em uso por outro processo. Tente portas livres:" >&2
-				echo "      make test-e2e PORT=3100 FRONTEND_PORT=5174" >&2
+				echo "      make test-e2e PORT=3200 FRONTEND_PORT=5180" >&2
 				exit 1
 			fi
 			attempts=$$((attempts + 1))

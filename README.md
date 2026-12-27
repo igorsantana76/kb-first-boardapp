@@ -103,7 +103,7 @@ Por baixo, um backend **Rust** minúsculo (Axum + SQLite em modo WAL) e um front
   sudo apt-get update && sudo apt-get install -y libnss3 libnspr4 libasound2t64
   ```
   (alternativa, de dentro da pasta `e2e/`: `sudo npx playwright install-deps chromium`). No CI isso é feito pelo passo `npx playwright install --with-deps chromium`.
-- **Portas livres:** a API usa `127.0.0.1:3000` e o Vite usa `127.0.0.1:5173` por padrão. Se estiverem ocupadas por outro projeto, use `PORT` e `FRONTEND_PORT` (veja abaixo) — nada é derrubado.
+- **Portas livres:** a API usa `127.0.0.1:3100` e o Vite usa `127.0.0.1:5174` por padrão (escolhidas para não conflitar com outros projetos que costumam usar 3000/5173). Se estiverem ocupadas, use `PORT` e `FRONTEND_PORT` (veja abaixo) — nada é derrubado.
 
 ---
 
@@ -121,17 +121,17 @@ SEED_DEMO=true make dev
 
 Depois abra no navegador:
 
-- **Aplicação:** <http://127.0.0.1:5173>
-- **API docs (Scalar):** <http://127.0.0.1:3000/scalar>
-- **OpenAPI 3.1:** <http://127.0.0.1:3000/openapi.json>
+- **Aplicação:** <http://127.0.0.1:5174>
+- **API docs (Scalar):** <http://127.0.0.1:3100/scalar>
+- **OpenAPI 3.1:** <http://127.0.0.1:3100/openapi.json>
 
 Para parar os servidores, pressione `Ctrl+C` no terminal onde `make dev` está rodando (os dois processos são encerrados juntos).
 
 **Portas ocupadas?** Escolha portas livres — o Vite e o Playwright acompanham automaticamente:
 
 ```bash
-SEED_DEMO=true make dev PORT=3100 FRONTEND_PORT=5174
-# app: http://127.0.0.1:5174   |   API/docs: http://127.0.0.1:3100
+SEED_DEMO=true make dev PORT=3200 FRONTEND_PORT=5180
+# app: http://127.0.0.1:5180   |   API/docs: http://127.0.0.1:3200
 ```
 
 Sem `SEED_DEMO=true`, o banco começa vazio: use a tela inicial para criar um board (com ou sem as colunas padrão `Backlog`, `To Do`, `In Progress`, `Done`).
@@ -147,9 +147,9 @@ Todos os comandos rodam na raiz do repositório. `SEED_DEMO`, `PORT` e `FRONTEND
 | Comando | O que faz |
 |---------|-----------|
 | `make setup` | Cria `./data`, instala as dependências npm de `frontend/` e `e2e/` e baixa o Chromium do Playwright |
-| `make dev` | Sobe backend (`127.0.0.1:3000`) e frontend Vite (`127.0.0.1:5173`) juntos; `Ctrl+C` encerra os dois |
-| `make dev-back` | Sobe só o backend Rust em `http://127.0.0.1:3000` usando `./data/dev.db` (`SEED_DEMO=true` opcional) |
-| `make dev-front` | Sobe só o Vite em `http://127.0.0.1:5173`, com proxy de `/api`, `/health`, `/openapi.json` e `/scalar` para o backend |
+| `make dev` | Sobe backend (`127.0.0.1:3100`) e frontend Vite (`127.0.0.1:5174`) juntos; `Ctrl+C` encerra os dois |
+| `make dev-back` | Sobe só o backend Rust em `http://127.0.0.1:3100` usando `./data/dev.db` (`SEED_DEMO=true` opcional) |
+| `make dev-front` | Sobe só o Vite em `http://127.0.0.1:5174`, com proxy de `/api`, `/health`, `/openapi.json` e `/scalar` para o backend |
 | `make test` | Roda `test-unit` + `test-integration` |
 | `make test-unit` | Testes unitários do Rust (`cargo test --lib`) + testes do frontend (Vitest) |
 | `make test-integration` | Testes de integração do backend contra um SQLite real e temporário (`cargo test --test '*'`) |
@@ -163,7 +163,7 @@ Exemplos úteis:
 
 ```bash
 SEED_DEMO=true make dev                       # desenvolvimento com dados de demonstração
-make test-e2e PORT=3100 FRONTEND_PORT=5174    # E2E em portas alternativas
+make test-e2e PORT=3200 FRONTEND_PORT=5180    # E2E em portas alternativas
 make demo                                     # E2E completo + instruções de exploração
 ```
 
@@ -175,11 +175,11 @@ Com o backend rodando (`make dev` ou `make dev-back`):
 
 | URL | Descrição |
 |-----|-----------|
-| <http://localhost:3000/scalar> | Interface interativa **Scalar** para explorar e testar a API |
-| <http://localhost:3000/openapi.json> | Documento **OpenAPI 3.1** gerado pelo Utoipa |
-| <http://localhost:3000/health> | Liveness: `{ "status": "ok" }` |
+| <http://localhost:3100/scalar> | Interface interativa **Scalar** para explorar e testar a API |
+| <http://localhost:3100/openapi.json> | Documento **OpenAPI 3.1** gerado pelo Utoipa |
+| <http://localhost:3100/health> | Liveness: `{ "status": "ok" }` |
 
-Durante o desenvolvimento, o Vite também repassa `/scalar`, `/openapi.json`, `/health` e `/api/*` para o backend, então <http://127.0.0.1:5173/scalar> funciona.
+Durante o desenvolvimento, o Vite também repassa `/scalar`, `/openapi.json`, `/health` e `/api/*` para o backend, então <http://127.0.0.1:5174/scalar> funciona.
 
 ### Endpoints da fatia vertical 001
 
@@ -304,10 +304,10 @@ Veja [`.env.example`](.env.example). O Makefile repassa as variáveis abaixo par
 |----------|--------|-----------|-----------|
 | `DATABASE_URL` | `sqlite://./data/dev.db` | backend | URL do SQLite (relativa à raiz do repo quando rodado pelo Makefile) |
 | `HOST` | `127.0.0.1` | backend | Interface de escuta |
-| `PORT` | `3000` | backend / Makefile | Porta da API |
-| `FRONTEND_PORT` | `5173` | Makefile / Vite | Porta do servidor de desenvolvimento |
+| `PORT` | `3100` | backend / Makefile | Porta da API |
+| `FRONTEND_PORT` | `5174` | Makefile / Vite | Porta do servidor de desenvolvimento |
 | `SEED_DEMO` | `false` | backend / Makefile | `true`/`1`/`yes` cria o board “KeyBoard MVP” (prefixo `KB`) se ainda não existir |
-| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | backend | Origens permitidas (separadas por vírgula) |
+| `CORS_ORIGINS` | `http://localhost:5174,http://127.0.0.1:5174` | backend | Origens permitidas (separadas por vírgula) |
 | `RUST_LOG` | `kb_backend=info,tower_http=info` | backend | Filtro de logs (`tracing`) |
 | `VITE_API_BASE_URL` | vazio | frontend | URL da API quando o SPA é servido separado do backend (no dev o proxy do Vite cuida disso) |
 

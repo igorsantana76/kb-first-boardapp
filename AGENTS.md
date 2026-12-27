@@ -137,7 +137,7 @@ No ad-hoc schema or endpoint drift. For **every** feature or behaviour change:
 | Command | What it does |
 |---------|--------------|
 | `make setup` | Create `./data`, install frontend/e2e npm deps, install Playwright Chromium |
-| `make dev` | Run backend (`127.0.0.1:3000`) + Vite (`127.0.0.1:5173`) together |
+| `make dev` | Run backend (`127.0.0.1:3100`) + Vite (`127.0.0.1:5174`) together |
 | `make dev-back` / `make dev-front` | Run one side only |
 | `make test` | `test-unit` + `test-integration` |
 | `make test-e2e` | Fresh seeded DB, backend + frontend, Playwright, cleanup via `trap` |
@@ -145,9 +145,10 @@ No ad-hoc schema or endpoint drift. For **every** feature or behaviour change:
 | `make lint` | `cargo fmt --check`, `cargo clippy -D warnings`, `svelte-check` |
 | `make build` | `frontend/dist` + release binary `backend/target/release/kb-backend` |
 
-- Default ports are `3000` (API) and `5173` (Vite). They are overridable:
-  `make dev PORT=3100 FRONTEND_PORT=5174` (also works for `test-e2e`, `demo`).
-- Another project may already be using port 3000. **Never kill or disturb
+- Default ports are `3100` (API) and `5174` (Vite) — deliberately away from
+  3000/5173, which other local projects often use. They are overridable:
+  `make dev PORT=3200 FRONTEND_PORT=5180` (also works for `test-e2e`, `demo`).
+- Another project may already be using a port. **Never kill or disturb
   processes you did not start.** Pick free ports via `PORT`/`FRONTEND_PORT`.
 - `SEED_DEMO=true make dev` seeds the demo board idempotently.
 - Linux first-time browser setup may need system libraries (Ubuntu 24.04):

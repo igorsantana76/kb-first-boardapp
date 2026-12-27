@@ -177,7 +177,8 @@ O próximo card criado no board demo recebe `KB-9`.
 
 ## 5. Contrato da API
 
-Base: `http://127.0.0.1:3000` (sobrescrevível com `PORT`). Todas as respostas
+Base: `http://127.0.0.1:3100` (sobrescrevível com `PORT`; o Vite usa
+`http://127.0.0.1:5174`, sobrescrevível com `FRONTEND_PORT`). Todas as respostas
 são JSON UTF-8. Documento OpenAPI 3.1 em `GET /openapi.json`; UI Scalar em
 `GET /scalar`; liveness em `GET /health` → `200 { "status": "ok" }`.
 
@@ -527,8 +528,9 @@ Outras regras:
 | Unitário frontend | `frontend/src/__tests__/shortcuts.test.ts` | 30 testes: navegação, ações de card, paleta/ajuda/camadas, `Esc`, bloqueio em input, `isEditableTarget`, helpers de grade |
 | E2E Playwright | `e2e/tests/board.spec.ts` | 6 testes seriais descritos acima (desktop teclado, mouse DnD, mobile `390×844` com toque) |
 
-Comandos: `make lint`, `make test`, `make test-e2e` (ou `make demo`). Em
-máquinas com a porta 3000 ocupada: `make demo PORT=3100 FRONTEND_PORT=5174`.
+Comandos: `make lint`, `make test`, `make test-e2e` (ou `make demo`). As portas
+padrão são `3100` (API) e `5174` (Vite); se estiverem ocupadas:
+`make demo PORT=3200 FRONTEND_PORT=5180`.
 
 ## 10. Questões abertas e próximos passos
 

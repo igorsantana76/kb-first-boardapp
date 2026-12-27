@@ -6,7 +6,9 @@ use std::{env, net::SocketAddr};
 /// (the repository root when started through `make dev-back`).
 pub const DEFAULT_DATABASE_URL: &str = "sqlite://./data/dev.db";
 pub const DEFAULT_HOST: &str = "127.0.0.1";
-pub const DEFAULT_PORT: u16 = 3000;
+/// Default API port. Chosen away from 3000 so it does not collide with other
+/// local dev servers; override with `PORT`.
+pub const DEFAULT_PORT: u16 = 3100;
 
 /// Application configuration.
 #[derive(Debug, Clone)]
@@ -24,10 +26,10 @@ impl Config {
     /// | Variable       | Default                                   |
     /// |----------------|-------------------------------------------|
     /// | `HOST`         | `127.0.0.1`                               |
-    /// | `PORT`         | `3000`                                    |
+    /// | `PORT`         | `3100`                                    |
     /// | `DATABASE_URL` | `sqlite://./data/dev.db`                  |
     /// | `SEED_DEMO`    | `false` (`true`/`1`/`yes` enables it)     |
-    /// | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` |
+    /// | `CORS_ORIGINS` | `http://localhost:5174,http://127.0.0.1:5174` |
     pub fn from_env() -> Self {
         let host = env::var("HOST")
             .ok()
@@ -58,8 +60,8 @@ impl Config {
             })
             .unwrap_or_else(|_| {
                 vec![
-                    "http://localhost:5173".to_string(),
-                    "http://127.0.0.1:5173".to_string(),
+                    "http://localhost:5174".to_string(),
+                    "http://127.0.0.1:5174".to_string(),
                 ]
             });
 

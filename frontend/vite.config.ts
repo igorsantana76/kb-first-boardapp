@@ -1,8 +1,8 @@
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
-const BACKEND_URL = process.env.VITE_BACKEND_URL ?? 'http://127.0.0.1:3000';
-const DEV_PORT = Number(process.env.VITE_DEV_PORT ?? '5173');
+const BACKEND_URL = process.env.VITE_BACKEND_URL ?? 'http://127.0.0.1:3100';
+const DEV_PORT = Number(process.env.VITE_DEV_PORT ?? '5174');
 
 // Pure SPA: Vite dev server proxies API, health and docs to the Rust backend.
 // Ports are overridable (VITE_DEV_PORT / VITE_BACKEND_URL) so another local
