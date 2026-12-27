@@ -35,7 +35,12 @@ make build          # frontend/dist + backend release binary
   warnings, cheatsheet/help/tutorial kept in sync with every shortcut change.
 - Server lifecycle lives in `scripts/dev-stack.sh` (PID files in `data/run/`,
   logs in `data/run/*.log`).
-- Do not run `git push` — the owner pushes. Do not use `sudo`.
+- Git (mandatory): **never commit or push to `main`**. Work on a branch
+  (`git switch -c feat/<slug>` from an up-to-date `main`), push the branch
+  (`git push -u origin <branch>`) and send the owner the PR link
+  `https://github.com/igorsantana76/kb-first-boardapp/pull/new/<branch>`.
+  CI runs on the PR; the owner reviews and merges. Never merge or force-push.
+- Do not use `sudo`.
 
 ## Comunicação com o dono
 

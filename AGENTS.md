@@ -49,6 +49,8 @@ No ad-hoc schema or endpoint drift. For **every** feature or behaviour change:
    the spec's status/acceptance criteria.
 8. **Verify.** `make lint`, `make test`, `make test-e2e` (or `make demo`) must
    all pass before a task is considered done.
+9. **Branch + PR.** Do the work on a branch (never on `main`), push the branch
+   to `origin` and send the owner the PR link so CI runs; see section 7.
 
 ## 3. Backend rules (`backend/`)
 
@@ -186,10 +188,38 @@ No ad-hoc schema or endpoint drift. For **every** feature or behaviour change:
 - Linux first-time browser setup may need system libraries (Ubuntu 24.04):
   `sudo apt-get install -y libnss3 libnspr4 libasound2t64`; in CI the step
   `npx playwright install --with-deps chromium` handles this.
-- Agents must not run `git push`; the owner pushes from their own terminal.
-  Never commit `.env`, `data/`, `node_modules/` or build output.
+- Never commit `.env`, `data/`, `node_modules/`, build output or secrets on
+  any branch.
 
-## 7. Definition of Done
+## 7. Git workflow — branches + pull requests (mandatory)
+
+`main` is the integration branch and is updated **only through pull requests**.
+Direct pushes to `main` are forbidden for humans' agents and for CI scripts.
+
+- **Never commit or push directly to `main`.** Before committing, check
+  `git branch --show-current`; it must not print `main`.
+- **Start every task from a fresh branch off `main`:**
+  ```bash
+  git switch main && git pull --ff-only
+  git switch -c feat/<short-slug>     # or fix/…, docs/…, chore/…, test/…
+  ```
+  One branch per task/spec; keep PRs focused and reasonably small.
+- **Agents may push the feature branch** to `origin`
+  (`git push -u origin <branch>`). Agents must **never** push to `main`, never
+  force-push, never merge or close PRs. The owner reviews and merges on GitHub.
+- **Send the owner the PR link** right after pushing:
+  `https://github.com/igorsantana76/kb-first-boardapp/pull/new/<branch>`
+  (or the compare URL `.../compare/main...<branch>?expand=1`). Fill the PR body
+  from `.github/pull_request_template.md` and link the spec.
+- **CI runs on every pull request** (`.github/workflows/ci.yml`: `backend`,
+  `frontend`, `e2e`). A PR is only mergeable with all three jobs green; the
+  tag-gated `release` job is the template for CD. Never merge with red CI.
+- **Before pushing:** run `make lint` and `make test`; for user-visible changes
+  also `make demo` (or `make test-e2e`). Report the results in the PR/commit.
+- **After the PR is merged** (owner side):
+  `git switch main && git pull --ff-only`, then `git branch -d <branch>`.
+
+## 8. Definition of Done
 
 - [ ] Spec created/updated in `docs/specs/NNN-*.md` (status reflects reality).
 - [ ] `docs/ubiquitous-language.md` and `README.md` updated when terms, shortcuts or commands change.
@@ -200,4 +230,6 @@ No ad-hoc schema or endpoint drift. For **every** feature or behaviour change:
 - [ ] Shortcuts/UX changes reflected in the cheat sheet, help modal and tutorial steps; new layers wired into `layerOpen`, `closeTopLayer` and focus restoration.
 - [ ] Unit + integration + E2E tests added/updated and passing.
 - [ ] `make lint`, `make test` and `make test-e2e` (or `make demo`) green.
+- [ ] Work is on a feature branch (not `main`), pushed to `origin`, with the PR
+      link sent to the owner; CI green on the PR.
 - [ ] No secrets, local databases or generated artifacts staged.

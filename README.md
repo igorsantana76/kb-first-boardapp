@@ -334,6 +334,38 @@ Specs atuais:
 
 ---
 
+## 🔀 Fluxo de contribuição (branch + Pull Request)
+
+A `main` é a branch de integração e **só recebe mudanças por Pull Request** — nada de commit direto nela. O CI roda em cada PR (jobs `backend`, `frontend` e `e2e`); só faça merge com os três verdes. Tags `v*` na `main` disparam o job `release` (template de CD).
+
+1. **Atualize a `main` e crie uma branch** para a sua tarefa (prefixos: `feat/`, `fix/`, `docs/`, `chore/`, `test/`):
+   ```bash
+   git switch main
+   git pull --ff-only
+   git switch -c feat/minha-alteracao
+   ```
+2. **Implemente seguindo a SDD** (spec primeiro em `docs/specs/`), rode `make lint`, `make test` e, para mudanças visíveis, `make demo` (ou `make test-e2e`).
+3. **Commit e push da branch**:
+   ```bash
+   git add -A
+   git commit -m "feat: descreva a mudança"
+   git push -u origin feat/minha-alteracao
+   ```
+4. **Abra o Pull Request para `main`** no GitHub. O link aparece no terminal após o push (`Create a pull request for 'feat/...'`) ou pode ser montado assim:
+   `https://github.com/igorsantana76/kb-first-boardapp/pull/new/feat/minha-alteracao`
+   O corpo do PR segue o template `.github/pull_request_template.md` com o checklist da Definição de Pronto.
+5. **Aguarde o CI no PR** e faça o merge só com `backend`, `frontend` e `e2e` verdes.
+6. **Depois do merge**, atualize a `main` local e apague a branch:
+   ```bash
+   git switch main
+   git pull --ff-only
+   git branch -d feat/minha-alteracao
+   ```
+
+Regras para agentes de IA (detalhadas em [`AGENTS.md`](AGENTS.md)): nunca fazem commit/push na `main`; trabalham em branch, **podem fazer push da branch** e enviam o link do PR para o dono abrir; não fazem merge nem force-push.
+
+---
+
 ## 📚 Documentação
 
 - [`docs/architecture.md`](docs/architecture.md) — arquitetura do monorepo, SQLite/WAL e concorrência, fluxo do contrato OpenAPI/Scalar, grade de foco, paridade mouse/toque e caminho para binário único com `rust-embed`.
