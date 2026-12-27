@@ -24,7 +24,7 @@ em cada contexto para não criarmos sinônimos desnecessários.
 | **To Do** | To Do | Coluna padrão do que está pronto para começar. Mantido em inglês na UI. | coluna padrão, seed |
 | **In Progress** | In Progress (Em andamento) | Coluna padrão do que está em execução; no seed tem `wip_limit = 3`. Na UI usa-se “In Progress”. | coluna padrão, seed |
 | **Done** | Done (Concluído) | Coluna padrão do que foi concluído. Na UI usa-se “Done”. | coluna padrão, seed |
-| **Sprint** | Sprint | Ciclo curto de trabalho planejado (conceito Scrum). Ainda **não** implementado como entidade; tema da próxima spec (`002-sprints-and-backlog.md`). | glossário, roadmap |
+| **Sprint** | Sprint | Ciclo curto de trabalho planejado (conceito Scrum). Ainda **não** implementado como entidade; tema da próxima spec (`003-sprints-and-backlog.md`). | glossário, roadmap |
 | **Priority** | Prioridade | Urgência relativa de um card: `low` (Baixa), `medium` (Média, padrão), `high` (Alta), `urgent` (Urgente). | `cards.priority`, badge no card, select no modal |
 | **Board key** | Prefixo do board | Ver *Key prefix*. | — |
 | **Default columns** | Colunas padrão | `Backlog`, `To Do`, `In Progress`, `Done`, criadas automaticamente ao criar um board com `with_default_columns: true` (padrão). | `POST /api/boards`, tela inicial |
@@ -38,7 +38,10 @@ em cada contexto para não criarmos sinônimos desnecessários.
 | **Quick create** | Criação rápida | Campo inline aberto com `c` (ou botão “+ Adicionar card”) na coluna focada; `Enter` cria, `Esc` cancela. | `quick-create`, `quickCreateColumnId` |
 | **Card Modal** | Modal do card | Diálogo para editar título, descrição, prioridade e coluna (mover na hora) ou excluir o card (com confirmação em dois cliques). | `CardModal.svelte`, `data-testid="card-modal"` |
 | **Command Palette** | Paleta de comandos | Diálogo aberto com `Ctrl+K`/`Cmd+K`: filtra cards por título ou código, permite pular para um card, criar um card na coluna focada ou abrir a ajuda. | `CommandPalette.svelte`, `resolveShortcut` |
-| **Shortcut help** | Ajuda de atalhos | Modal aberto com `?` listando os atalhos e dicas de mouse/toque. | `ShortcutHelpModal.svelte` |
+| **Shortcut help** | Ajuda de atalhos | Modal aberto com `?` listando os atalhos e dicas de mouse/toque. Tem também o botão “Tutorial guiado”. | `ShortcutHelpModal.svelte` |
+| **Cheat sheet** | Colinha de atalhos | Referência compacta e sempre visível no canto inferior direito do board (rodapé), com os 11 comandos; recolhível, com preferência em `kb-cheatsheet-collapsed`. Não é uma camada. | `ShortcutCheatsheet.svelte`, “Colinha de atalhos” |
+| **Guided tutorial** | Tutorial guiado | Tour de 6 passos que destaca elementos reais da tela (spotlight) e explica o fluxo básico; abre sozinho na primeira visita ao board (`kb-tutorial-v1`) e pode ser reaberto pela colinha, ajuda ou paleta. | `TutorialOverlay.svelte`, “Tutorial”, `tutorialOpen` |
+| **Spotlight** | Destaque | Retângulo que acompanha o elemento real apontado pelo passo do tutorial, com o resto da tela escurecido. | `.tutorial-spotlight` |
 | **Shortcut** | Atalho | Combinação de teclas resolvida por `resolveShortcut`. Atalhos globais são ignorados em campos editáveis, exceto `Esc`. | `src/lib/keyboard/shortcuts.ts` |
 | **Editable target** | Alvo editável | `input`, `textarea`, `select` ou `contenteditable` — onde a digitação tem prioridade sobre atalhos. | `isEditableTarget` |
 | **Toast** | Toast / aviso | Mensagem temporária (`role="status"`) no rodapé da tela para sucesso, informação ou erro (ex.: rollback de movimento). | `.toast`, `data-testid="toast"` |

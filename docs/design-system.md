@@ -162,6 +162,16 @@ O cabeçalho da coluna mostra `contagem/limite` quando `wip_limit != null`:
 - **Modais/paleta/ajuda:** backdrop escuro (ou claro) cobrindo a tela, foco
   preso por `trapTabKey`, `Esc` fecha e o foco volta ao card ativo. No
   celular, os modais ancoram na parte inferior (`align-items: flex-end`).
+- **Tutorial guiado:** o alvo “aceso” recebe um anel de 3px em `--focus` e o
+  resto da tela é escurecido por `--backdrop`; o cartão do tutorial usa
+  `--bg-elevated`, borda `--border-strong` e `--shadow-lg`. Os pontinhos de
+  progresso usam `--border-strong` (inativo) e `--accent` (ativo), com
+  `transform: scale(1.2)` no ativo.
+- **Colinha:** superfície `--surface` com borda `--border`, `kbd` compacto
+  (`0.6875rem`) e texto `--text-muted` em `--text-xs`; o título usa caixa alta
+  com `letter-spacing: 0.06em`. Em `≤ 900px` o rodapé empilha (botão de nova
+  coluna em cima, colinha embaixo à direita; expandida ocupa 100% da largura e
+  vira uma coluna). Em `≤ 720px` os botões da colinha respeitam `--tap`.
 
 ## 8. Componentes
 
@@ -179,7 +189,9 @@ O cabeçalho da coluna mostra `contagem/limite` quando `wip_limit != null`:
 | Paleta | `.palette`, `.palette-search`, `.palette-results`, `.palette-item`, `.palette-item-body`, `.palette-empty`, `.palette-footer` | item ativo via `data-active="true"`, `role="option"` |
 | Ajuda | `.shortcuts`, `.shortcuts-body`, `.shortcut-group`, `.shortcut-row`, `.shortcut-keys`, `.shortcut-tips` | grupos Navegação / Cards / Camadas + dicas de mouse/toque |
 | Home | `.home`, `.hero`, `.eyebrow`, `.hero-keys`, `.home-grid`, `.panel`, `.board-list`, `.board-tile` | lista de boards + formulário de criação |
-| Toast | `.toast`, `--error`, `--success` | fixo embaixo, `role="status"`, some em 4s |
+| Colinha | `.cheatsheet`, `.cheatsheet-header`, `.cheatsheet-title`, `.cheatsheet-list`, `.cheatsheet-item`, `.cheatsheet-keys`, `.cheatsheet-desc` | rodapé direito do board; 11 atalhos em 2 colunas (1 no mobile); recolhível (`data-expanded`), nunca cobre cards |
+| Tutorial | `.tutorial-layer`, `.tutorial-catcher`, `.tutorial-spotlight`, `.tutorial-card`, `.tutorial-meta`, `.tutorial-dots`, `.tutorial-dot`, `.tutorial-title`, `.tutorial-text`, `.tutorial-keys`, `.tutorial-actions` | camada `z-index: 70`; spotlight com borda `--focus` + `box-shadow` `--backdrop`; cartão em `top`/`bottom: 12px` conforme o alvo; usa os mesmos botões e `kbd` |
+| Toast | `.toast`, `--error`, `--success` | fixo no topo central (abaixo da topbar, `z-index: 80`), `role="status"`, some em 4s |
 
 Exclusões de confirmação (excluir card, excluir coluna) são em dois cliques:
 o botão de perigo vira “Confirmar exclusão” + “Cancelar”, sem `window.confirm`.

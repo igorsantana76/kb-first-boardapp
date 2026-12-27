@@ -18,7 +18,7 @@ conceitos necessários para trabalhar: **boards**, **colunas** e **cards**.
 
 Não existe autenticação, multiusuário, sprints nem banco externo nesta fatia.
 O objetivo é ter uma base sólida, leve (um binário Rust + um arquivo SQLite) e
-fácil de estender nas próximas specs (`002-sprints-and-backlog.md` em diante).
+fácil de estender nas próximas specs (`003-sprints-and-backlog.md` em diante).
 
 ## 2. Objetivos
 
@@ -45,7 +45,7 @@ fácil de estender nas próximas specs (`002-sprints-and-backlog.md` em diante).
 ## 3. Não-objetivos
 
 - Sprints, backlog ordenado entre colunas, épicos, etiquetas e filtros
-  (próxima spec: `002-sprints-and-backlog.md`).
+  (próxima spec: `003-sprints-and-backlog.md`).
 - Autenticação, autorização, múltiplos usuários e tempo real (WebSocket/SSE).
 - Rebalanceamento automático de posições quando a precisão de `f64` se esgota.
 - Desfazer/refazer (`Ctrl+Z`), histórico de atividade e lixeira.
@@ -537,7 +537,7 @@ padrão são `3100` (API) e `5174` (Vite); se estiverem ocupadas:
 - **Rebalanceamento de posições:** quando `PrecisionExhausted` ocorrer, expor
   um endpoint (ex.: `POST /api/boards/{id}/rebalance`) que redistribua colunas
   e cards em passos de 1000. Fora do escopo desta fatia.
-- **Sprints e backlog:** `002-sprints-and-backlog.md` — entidade Sprint,
+- **Sprints e backlog:** `003-sprints-and-backlog.md` — entidade Sprint,
   associação de cards, backlog ordenado entre colunas (Drag & Drop e atalhos),
   filtros e busca rápida.
 - **Binário único:** embutir `frontend/dist` com `rust-embed` e servir o SPA

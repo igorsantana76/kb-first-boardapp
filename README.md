@@ -52,7 +52,9 @@ Por baixo, um backend **Rust** minúsculo (Axum + SQLite em modo WAL) e um front
 ├── .env.example                       # variáveis de ambiente documentadas
 ├── AGENTS.md                          # contrato de arquitetura e regras para agentes
 ├── CLAUDE.md                          # atalho curto para AGENTS.md + comandos
-├── Makefile                           # setup, dev, test, test-e2e, demo, lint, build
+├── Makefile                           # setup, dev, up, down, status, demo-up, demo-reset, test, demo, lint, build
+├── scripts/
+│   └── dev-stack.sh                   # ciclo de vida dos servidores (dev/up/down/e2e/reset), com PIDs verificados
 ├── README.md                          # este arquivo
 ├── docs/
 │   ├── architecture.md                # arquitetura, SQLite/WAL, foco, paridade, rust-embed
@@ -79,7 +81,7 @@ Por baixo, um backend **Rust** minúsculo (Axum + SQLite em modo WAL) e um front
 │       ├── main.ts / app.css / App.svelte
 │       ├── lib/api/                   # client.ts (único lugar com fetch) + types.ts
 │       ├── lib/keyboard/shortcuts.ts  # motor de atalhos e foco (funções puras)
-│       ├── lib/components/            # BoardView, Column, CardItem, CardModal, CommandPalette, ShortcutHelpModal
+│       ├── lib/components/            # BoardView, Column, CardItem, CardModal, CommandPalette, ShortcutHelpModal, ShortcutCheatsheet, TutorialOverlay
 │       └── __tests__/shortcuts.test.ts
 └── e2e/
     ├── package.json / playwright.config.ts
@@ -115,7 +117,10 @@ Na raiz do repositório:
 # 1) Uma única vez: cria ./data, instala dependências do frontend/e2e e o Chromium
 make setup
 
-# 2) Sobe backend + frontend com o board de demonstração "KeyBoard MVP"
+# 2a) Sobe em segundo plano com um banco novo e o board de demonstração "KeyBoard MVP"
+make demo-up
+
+# ou 2b) Sobe em primeiro plano (o terminal fica ocupado; Ctrl+C para parar)
 SEED_DEMO=true make dev
 ```
 
@@ -125,14 +130,30 @@ Depois abra no navegador:
 - **API docs (Scalar):** <http://127.0.0.1:3100/scalar>
 - **OpenAPI 3.1:** <http://127.0.0.1:3100/openapi.json>
 
-Para parar os servidores, pressione `Ctrl+C` no terminal onde `make dev` está rodando (os dois processos são encerrados juntos).
+No `make dev` (primeiro plano), pare com `Ctrl+C` no próprio terminal (os dois servidores são encerrados juntos). No `make demo-up`/`make up` (segundo plano), pare com `make down` em qualquer terminal.
 
-**Portas ocupadas?** Escolha portas livres — o Vite e o Playwright acompanham automaticamente:
+### Ciclo de vida dos servidores
 
-```bash
-SEED_DEMO=true make dev PORT=3200 FRONTEND_PORT=5180
-# app: http://127.0.0.1:5180   |   API/docs: http://127.0.0.1:3200
-```
+| Situação | Comando |
+|----------|---------|
+| Subir para testar com dados de demonstração novos (segundo plano) | `make demo-up` |
+| Ver o que está rodando e o estado das portas | `make status` |
+| Parar o KeyBoard (iniciado por `make dev`, `make up`, `make demo-up` ou `make test-e2e`) | `make down` |
+| Parar e apagar bancos/logs locais (ambiente limpo para depurar) | `make demo-reset` |
+| Subir em primeiro plano (Ctrl+C para parar) | `SEED_DEMO=true make dev` |
+| Rodar a suíte E2E com banco novo (exige portas livres) | `make demo` |
+
+Regras de segurança (implementadas em `scripts/dev-stack.sh`):
+
+- **Se a porta já estiver em uso, o comando falha com uma mensagem clara e não altera nada.** Nada é derrubado à força. Se for o KeyBoard rodando, rode `make down`; se for outro programa, pare-o ou use outras portas.
+- **`make down` só encerra processos do KeyBoard deste repositório**: usa os PIDs salvos em `data/run/*.pid` (e, para instâncias antigas sem pid, o processo escutando na porta) sempre conferindo linha de comando e diretório de trabalho. Outros projetos na mesma máquina nunca são tocados.
+- `make test-e2e`/`make demo` precisam subir os próprios servidores com um banco novo; se algo já estiver rodando nas portas, eles recusam e pedem `make down` antes.
+- Portas ocupadas por outro projeto? Use portas livres — o Vite, os scripts e o Playwright acompanham automaticamente:
+  ```bash
+  make demo-up PORT=3200 FRONTEND_PORT=5180   # app: http://127.0.0.1:5180 | API: http://127.0.0.1:3200
+  make demo PORT=3200 FRONTEND_PORT=5180
+  ```
+- `make demo-reset` para o KeyBoard e apaga `data/*.db*` e `data/run/*.log`; depois é só rodar `make demo-up` (ou `make dev`) de novo.
 
 Sem `SEED_DEMO=true`, o banco começa vazio: use a tela inicial para criar um board (com ou sem as colunas padrão `Backlog`, `To Do`, `In Progress`, `Done`).
 
@@ -147,24 +168,32 @@ Todos os comandos rodam na raiz do repositório. `SEED_DEMO`, `PORT` e `FRONTEND
 | Comando | O que faz |
 |---------|-----------|
 | `make setup` | Cria `./data`, instala as dependências npm de `frontend/` e `e2e/` e baixa o Chromium do Playwright |
-| `make dev` | Sobe backend (`127.0.0.1:3100`) e frontend Vite (`127.0.0.1:5174`) juntos; `Ctrl+C` encerra os dois |
+| `make dev` | Sobe backend (`127.0.0.1:3100`) e frontend Vite (`127.0.0.1:5174`) em primeiro plano; `Ctrl+C` encerra os dois. Se a porta estiver em uso, falha sem alterar nada |
+| `make up` | Sobe o KeyBoard em segundo plano (libera o terminal) e imprime as URLs; logs em `data/run/`; pare com `make down` |
+| `make down` | Para o KeyBoard iniciado por `make dev/up/demo-up/test-e2e` (PIDs verificados; nunca toca em outros processos) |
+| `make status` | Mostra instâncias registradas e se as portas `PORT`/`FRONTEND_PORT` estão livres |
+| `make demo-up` | Derruba o KeyBoard, zera os bancos locais e sobe em segundo plano com `SEED_DEMO=true` e banco novo (`data/dev.db` recém-semeado) |
+| `make demo-reset` | Para o KeyBoard e apaga bancos e logs locais (`data/*.db*`), deixando o ambiente limpo para depurar |
 | `make dev-back` | Sobe só o backend Rust em `http://127.0.0.1:3100` usando `./data/dev.db` (`SEED_DEMO=true` opcional) |
 | `make dev-front` | Sobe só o Vite em `http://127.0.0.1:5174`, com proxy de `/api`, `/health`, `/openapi.json` e `/scalar` para o backend |
 | `make test` | Roda `test-unit` + `test-integration` |
 | `make test-unit` | Testes unitários do Rust (`cargo test --lib`) + testes do frontend (Vitest) |
 | `make test-integration` | Testes de integração do backend contra um SQLite real e temporário (`cargo test --test '*'`) |
-| `make test-e2e` | Recria `./data/demo.db` com `SEED_DEMO=true`, sobe backend + frontend, espera `/health` e o Vite responderem (polling com timeout, verificando a identidade dos serviços), roda o Playwright e derruba tudo com `trap` |
-| `make demo` | Executa `make test-e2e` e imprime as URLs e dicas para explorar o app manualmente (`SEED_DEMO=true make dev`) |
+| `make test-e2e` | Recria `./data/demo.db` com `SEED_DEMO=true`, sobe backend + frontend, espera `/health` e o Vite responderem (polling com timeout, verificando a identidade dos serviços), roda o Playwright e derruba tudo com `trap`. Recusa rodar se as portas já estiverem em uso |
+| `make demo` | Executa `make test-e2e` e imprime as URLs e dicas para explorar o app manualmente (`make demo-up` ou `SEED_DEMO=true make dev`) |
 | `make lint` | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` e `svelte-check` (TypeScript estrito + acessibilidade, sem warnings) |
 | `make build` | Gera o frontend de produção em `frontend/dist/` e o binário release em `backend/target/release/kb-backend` |
-| `make clean` | Remove bancos locais, `frontend/dist`, relatórios do Playwright (preserva `node_modules` e `backend/target`) |
+| `make clean` | Para o KeyBoard e remove bancos locais, `frontend/dist`, relatórios do Playwright (preserva `node_modules` e `backend/target`) |
 
 Exemplos úteis:
 
 ```bash
-SEED_DEMO=true make dev                       # desenvolvimento com dados de demonstração
+make demo-up                                  # zera tudo e sobe com o board demo em segundo plano
+make status                                   # confere processos e portas
+make down                                     # para o KeyBoard
+make demo                                     # E2E completo (portas livres) + instruções
+make demo-reset                               # para e apaga bancos/logs (ambiente limpo)
 make test-e2e PORT=3200 FRONTEND_PORT=5180    # E2E em portas alternativas
-make demo                                     # E2E completo + instruções de exploração
 ```
 
 ---
@@ -233,6 +262,24 @@ Detalhes de foco e camadas:
 - Segurar uma tecla repete apenas a navegação; ações que alteram dados (`Shift+h/l/j/k`, `c`, `Enter`) nunca repetem sozinhas.
 - O card focado recebe `data-focused="true"` com anel azul e barra lateral — diferente do estado de hover.
 
+### Colinha de atalhos e tutorial guiado
+
+- **Colinha de atalhos:** fica no canto inferior direito do board (no rodapé, ao lado de “+ Nova coluna”), sempre à vista, com os **11 comandos** em duas colunas: `h/←`, `l/→`, `k/↑`, `j/↓`, `Shift+h/l`, `Shift+k/j`, `c`, `Enter`, `Ctrl+K`, `?` e `Esc`.
+  - O botão `▾`/`▴` recolhe e expande a colinha; a preferência fica salva no navegador (`localStorage`, chave `kb-cheatsheet-collapsed`).
+  - No desktop ela começa **expandida**; em telas pequenas (≤ 720px) começa **recolhida** (só a barra compacta no canto).
+  - Como fica no fluxo do rodapé, quando expande ela reduz a altura das colunas em vez de cobrir cards.
+  - Não é uma camada: os atalhos continuam funcionando normalmente com a colinha aberta.
+- **Tutorial guiado:** na **primeira visita a um board**, um tour de **6 passos** abre automaticamente e destaca o elemento real da tela (spotlight) enquanto explica:
+  1. **Navegue com o teclado** — o card focado (anel azul) e `h/j/k/l`/setas.
+  2. **Mova e reordene cards** — `Shift+h/l` e `Shift+j/k` (com rollback em falha).
+  3. **Crie um card em segundos** — `c` + `Enter` (ou “+ Adicionar card”).
+  4. **Abra e edite o card** — `Enter`/clique/toque no modal.
+  5. **Paleta de comandos** — `Ctrl+K`/`Cmd+K`.
+  6. **Colinha e ajuda** — a colinha no canto inferior, `?` e `Esc`.
+- **Como usar o tutorial:** `→` ou `Enter` avança, `←` volta, `Tab` fica preso ao cartão, **Pular tutorial** fecha e `Esc` fecha e devolve o foco ao card ativo. O cartão aparece sempre no lado oposto ao elemento destacado (nunca cobre o alvo).
+- **Reabrir o tutorial:** botão **▶ Tutorial** na colinha, botão **▶ Tutorial guiado** na ajuda (`?`) ou ação **Abrir tutorial guiado** na paleta (`Ctrl+K`).
+- **Quando não abre sozinho:** depois de concluído, pulado ou fechado, o tutorial não abre mais automaticamente neste navegador (chave `kb-tutorial-v1` no `localStorage`). Para rever, use um dos botões acima.
+
 ### Mouse e toque
 
 | Ação | Mouse | Toque |
@@ -257,13 +304,14 @@ No celular (largura ≤ 720px ou ponteiro grosso): as colunas viram um carrossel
 | Unitários Rust | `backend/src/domain/positioning.rs`, `src/models/board.rs` | append/prepend/midpoint, limites de `f64`, exaustão de precisão, derivação de prefixo |
 | Integração Rust | `backend/tests/api_integration.rs` | Rotas reais + SQLite temporário: health, `/openapi.json` (paths, schemas, enum de prioridade), `/scalar`, WAL/foreign keys/busy_timeout, CRUD de boards/colunas/cards, códigos sequenciais, movimento e reordenação, cascatas, erros 400/404 e envelope JSON |
 | Unitários frontend | `frontend/src/__tests__/shortcuts.test.ts` | Resolução de atalhos, modificadores, `Esc`, bloqueio dentro de inputs/camadas, detecção de alvo editável, clamp da grade de foco |
-| E2E Playwright | `e2e/tests/board.spec.ts` | Board demo renderizado, criação com `c` + reload, navegação `h/j/k/l` + setas + `Shift+j/k`, movimento com `Shift+l` + reload, paleta com `Ctrl+K` (filtro por título/código, pular, fechar com `Esc`), viewport mobile 390×844 com toque e seletor de coluna no modal, arrastar e soltar com o mouse + reload |
+| E2E Playwright | `e2e/tests/board.spec.ts` | **7 testes:** board demo renderizado; criação com `c` + reload; navegação `h/j/k/l` + setas + `Shift+j/k`; movimento com `Shift+l` + reload; paleta com `Ctrl+K` (filtro por título/código, pular, fechar com `Esc`); viewport mobile 390×844 com toque e seletor de coluna no modal; arrastar e soltar com o mouse + reload; **colinha (11 comandos, recolher/persistir) e tutorial guiado (abertura automática na 1ª visita, avanço por botão/teclas, `Esc` + foco restaurado, reabrir e concluir, ação na paleta)** |
 
 ```bash
 make lint           # fmt + clippy -D warnings + svelte-check (0 erros, 0 warnings)
 make test           # unitários + integração
-make test-e2e       # sobe tudo com banco novo, roda Playwright e limpa os processos
+make test-e2e       # sobe tudo com banco novo, roda Playwright e limpa os processos (recusa se as portas estiverem em uso)
 make demo           # test-e2e + instruções para explorar manualmente
+make demo-up        # sobe em segundo plano com banco novo + seed; pare com make down
 ```
 
 ---
@@ -281,7 +329,8 @@ make demo           # test-e2e + instruções para explorar manualmente
 Specs atuais:
 
 - [`docs/specs/001-boards-columns-cards-mvp.md`](docs/specs/001-boards-columns-cards-mvp.md) — **Fatia vertical 001 (implementada):** boards, colunas, cards, posições fracionárias, movimento, atalhos, paleta, paridade mouse/toque.
-- Próxima recomendada: `002-sprints-and-backlog.md` — Sprints, backlog ordenado e filtros.
+- [`docs/specs/002-keyboard-cheatsheet-and-tutorial.md`](docs/specs/002-keyboard-cheatsheet-and-tutorial.md) — **Fatia 002 (implementada):** colinha de atalhos no canto inferior e tutorial guiado de 6 passos; comandos `make up/down/status/demo-up/demo-reset`.
+- Próxima recomendada: `003-sprints-and-backlog.md` — Sprints, backlog ordenado e filtros.
 
 ---
 
@@ -292,6 +341,7 @@ Specs atuais:
 - [`docs/ubiquitous-language.md`](docs/ubiquitous-language.md) — glossário bilíngue EN/PT dos termos do domínio.
 - [`docs/adr/0001-stack-rust-sqlite-svelte5.md`](docs/adr/0001-stack-rust-sqlite-svelte5.md) — por que Rust/Axum/SQLite/Svelte 5/Scalar/Playwright.
 - [`docs/specs/001-boards-columns-cards-mvp.md`](docs/specs/001-boards-columns-cards-mvp.md) — especificação completa da fatia vertical 001.
+- [`docs/specs/002-keyboard-cheatsheet-and-tutorial.md`](docs/specs/002-keyboard-cheatsheet-and-tutorial.md) — especificação da colinha de atalhos e do tutorial guiado.
 - [`AGENTS.md`](AGENTS.md) — contrato de arquitetura e regras para agentes e contribuidores.
 
 ---
@@ -310,12 +360,13 @@ Veja [`.env.example`](.env.example). O Makefile repassa as variáveis abaixo par
 | `CORS_ORIGINS` | `http://localhost:5174,http://127.0.0.1:5174` | backend | Origens permitidas (separadas por vírgula) |
 | `RUST_LOG` | `kb_backend=info,tower_http=info` | backend | Filtro de logs (`tracing`) |
 | `VITE_API_BASE_URL` | vazio | frontend | URL da API quando o SPA é servido separado do backend (no dev o proxy do Vite cuida disso) |
+| `DATA_DIR` | `data` | `scripts/dev-stack.sh` | Pasta dos bancos, logs e PIDs (`run/`); usada pelos comandos de ciclo de vida |
 
 ---
 
 ## 🗺️ Próximos passos
 
-- **`002-sprints-and-backlog.md`:** Sprints, backlog ordenado entre colunas, filtros e busca rápida.
+- **`003-sprints-and-backlog.md`:** Sprints, backlog ordenado entre colunas, filtros e busca rápida.
 - Rebalanceamento automático de posições quando a precisão de `f64` se esgotar (hoje a operação é abortada com aviso).
 - `rust-embed` para embutir `frontend/dist` no binário e servir o app inteiro em um único executável (o template de release no CI já prepara os artefatos).
 - Exportação CSV, desfazer (`Ctrl+Z`) e histórico de atividade.

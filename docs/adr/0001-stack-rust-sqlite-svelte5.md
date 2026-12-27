@@ -117,4 +117,6 @@ containers obrigatórios, sem Node em produção).
 - Implementar rebalanceamento de posições quando `PrecisionExhausted`
   ocorrer com frequência.
 - Embutir `frontend/dist` com `rust-embed` para distribuir um binário único.
-- Próxima spec: `002-sprints-and-backlog.md`.
+- A spec 002 entregou a colinha de atalhos, o tutorial guiado e o ciclo de vida
+  `make up/down/status/demo-up/demo-reset` (`scripts/dev-stack.sh`).
+- Próxima spec: `003-sprints-and-backlog.md`.

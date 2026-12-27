@@ -309,22 +309,73 @@ controles explícitos: botões `←`/`→` em cada card e o seletor “Coluna”
 mandatory`, modal ancorado na parte inferior. O Playwright testa isso em um
 contexto `390×844` com `hasTouch: true` e `tap()`.
 
+## 8.1. Colinha de atalhos e tutorial guiado (spec 002)
+
+- **Colinha (`ShortcutCheatsheet.svelte`):** vive no `.board-footer`, à direita
+  de “+ Nova coluna”, em fluxo normal (quando expande, encurta a área de
+  colunas em vez de cobrir cards). Lista os 11 comandos, recolhe/expande com
+  preferência em `localStorage` (`kb-cheatsheet-collapsed`; padrão expandida no
+  desktop e recolhida em `≤ 720px`) e oferece o botão “Tutorial”. Não é
+  camada: não entra em `layerOpen` e não interfere nos atalhos.
+- **Tutorial (`TutorialOverlay.svelte`):** camada (`tutorialOpen` em
+  `layerOpen`/`closeTopLayer`) com 6 passos; cada passo tem um seletor de alvo
+  real (`[data-testid="card"][data-focused="true"]`, `add-card-button`,
+  `open-palette`, `cheatsheet`), mede `getBoundingClientRect()` após
+  `scrollIntoView` e desenha um “spotlight” (retângulo com borda `--focus` e
+  `box-shadow` gigante com `--backdrop`) sobre o alvo. O cartão do diálogo é
+  fixo, centralizado na horizontal, e vai para o topo se o alvo estiver na
+  metade inferior da janela (ou para a base caso contrário), nunca cobrindo o
+  alvo. Recalcula em `resize` e a cada troca de passo.
+- **Fluxo de abertura:** `loadBoard` chama `startTutorial()` quando
+  `localStorage['kb-tutorial-v1'] !== 'done'` e há board carregado; fechar
+  (concluir, pular, `Esc` ou trocar de rota) grava `'done'`. Reabertura manual:
+  botão “Tutorial” da colinha, “Tutorial guiado” na ajuda ou ação “Abrir
+  tutorial guiado” na paleta. Sem `localStorage`, o tutorial não abre sozinho.
+- **Teclado:** foco inicial e a cada passo no botão primário (Próximo/Concluir);
+  `ArrowRight`/`ArrowLeft` avançam/voltam; `Tab` preso ao cartão; `Esc` cai no
+  fluxo global de camadas (`close-layer` → `closeTutorial`), e o efeito de foco
+  devolve o foco ao card ativo.
+- **Toast** foi movido para o topo central (abaixo da topbar) para não disputar
+  espaço com o rodapé/colinha.
+
 ## 9. Testes e verificação
 
 ```text
-          Playwright E2E (6 testes, Chromium, banco novo + seed)
+          Playwright E2E (7 testes, Chromium, banco novo + seed)
         ─────────────────────────────────────────────────────────
         Integração Rust (9 testes, router real + SQLite temporário real)
       ─────────────────────────────────────────────────────────────
       Unitários Rust (posições, prefixo) + Vitest (atalhos, foco)
 ```
 
+- **Ciclo de vida dos servidores** (`scripts/dev-stack.sh`, chamado pelos
+  alvos `dev`, `up`, `down`, `status`, `test-e2e`, `demo-reset`, `demo-up`):
+  - `make dev` roda em primeiro plano (Ctrl+C encerra os dois via `trap`);
+    `make up` sobe em segundo plano com logs em `data/run/*.log` e retorna o
+    terminal; `make down` encerra os dois.
+  - Os PIDs ficam em `data/run/{backend,frontend}.pid`. Antes de qualquer
+    sinal, o script confere a linha de comando **e** o diretório de trabalho
+    (`/proc/<pid>/cwd`) para provar que o processo pertence a este repositório;
+    para instâncias antigas sem pid file, usa o processo escutando na nossa
+    porta com a mesma verificação. Processos de outros projetos nunca são
+    tocados.
+  - Se uma porta necessária já estiver em uso, o comando falha com mensagem
+    clara e **não altera nada** (`make down` se for o KeyBoard, ou
+    `PORT`/`FRONTEND_PORT` alternativos).
+  - `make demo-up` = `down` + apaga `data/*.db*` + `up` com `SEED_DEMO=true` e
+    banco novo; `make demo-reset` = `down` + apaga bancos/logs (ambiente limpo
+    para depurar).
 - `make test` roda unitários e integração; `make test-e2e` (e `make demo`)
-  recria `data/demo.db`, sobe backend e Vite em background, espera os dois
-  responderem com marcadores que provam a identidade de cada serviço
-  (`"status":"ok"` e `id="app"`), roda o Playwright e derruba tudo via `trap`.
+  recusa rodar se as portas estiverem ocupadas, recria `data/demo.db`, sobe
+  backend e Vite em background, espera os dois responderem com marcadores que
+  provam a identidade de cada serviço (`"status":"ok"` e `id="app"`), roda o
+  Playwright e derruba tudo via `trap`.
 - O E2E é serial porque compartilha o banco; os testes foram escritos em
-  sequência (criar → mover → navegar → paleta → mobile → arrastar).
+  sequência (criar → mover → navegar → paleta → mobile → arrastar → colinha e
+  tutorial). Cada teste roda em um contexto de navegador novo, então o
+  tutorial guiado abre sozinho na primeira visita ao board; o helper
+  `openDemoBoard` o dispensa pelo botão “Pular tutorial”, e o teste 7 exercita
+  o fluxo completo.
 - `make lint` = `cargo fmt --check` + `cargo clippy --all-targets -- -D
   warnings` + `svelte-check` (deve terminar com 0 erros e 0 warnings).
 - O CI (`.github/workflows/ci.yml`) roda os três jobs em paralelo quando
@@ -365,7 +416,11 @@ frontend em `CORS_ORIGINS`.
 ## 11. Decisões e próximos passos
 
 - Decisão de stack: [ADR 0001](adr/0001-stack-rust-sqlite-svelte5.md).
-- Especificação vigente: [spec 001](specs/001-boards-columns-cards-mvp.md).
-- Próxima fatia recomendada: `002-sprints-and-backlog.md` (Sprints, backlog
+- Especificações implementadas: [spec 001](specs/001-boards-columns-cards-mvp.md)
+  (boards, colunas, cards, atalhos, paridade mouse/toque) e
+  [spec 002](specs/002-keyboard-cheatsheet-and-tutorial.md) (colinha de atalhos
+  no rodapé, tutorial guiado de 6 passos, ciclo de vida `up`/`down`/`status`/
+  `demo-up`/`demo-reset`).
+- Próxima fatia recomendada: `003-sprints-and-backlog.md` (Sprints, backlog
   ordenado entre colunas, filtros), seguida de rebalanceamento de posições,
   `rust-embed` e exportação CSV.

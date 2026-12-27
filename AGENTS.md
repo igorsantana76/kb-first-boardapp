@@ -14,7 +14,8 @@ follows when changing the repository. Read it before touching code.
 | `docs/` | Architecture, design system, ubiquitous language, ADRs and **specs** |
 | `docs/specs/` | Spec-Driven Development source of truth (`NNN-name.md`) |
 | `.github/workflows/` | CI (backend, frontend, e2e) and tag-gated release template |
-| `Makefile` | Single entry point for setup, dev, tests, lint and build |
+| `Makefile` | Single entry point for setup, dev, up/down, demo, tests, lint and build |
+| `scripts/` | `dev-stack.sh`: server lifecycle (dev/up/down/status/e2e/reset) with verified PIDs |
 
 Data flows in one direction: request → `routes/*` (validation, HTTP, SQL) →
 `models/*` (shapes shared with OpenAPI) → SQLite. Pure logic lives in
@@ -106,6 +107,19 @@ No ad-hoc schema or endpoint drift. For **every** feature or behaviour change:
 - **Touch targets are at least 44px** (`--tap`) on touch/mobile viewports;
   inputs use 16px font on mobile to avoid zoom. Every mouse/keyboard action has
   a touch path (card `←`/`→` buttons, column selector in the card modal).
+- **Shortcut discoverability:** every keyboard shortcut must be listed in
+  `ShortcutCheatsheet.svelte` (the always-available "colinha" in the board
+  footer, 11 items, collapsible with `localStorage` key
+  `kb-cheatsheet-collapsed`) and in `ShortcutHelpModal.svelte`. When a shortcut
+  or a basic flow changes, update the six steps of `TutorialOverlay.svelte`
+  too. The cheatsheet is **not** a layer and must never cover cards.
+- **Guided tutorial:** a layer (`tutorialOpen` in `layerOpen` /
+  `closeTopLayer`) with a spotlight over a real element, dialog on the opposite
+  half of the window, `→`/`←`/`Enter` navigation, Tab trap, `Esc` closes and
+  restores focus. It auto-opens once per browser on the first board visit
+  (`localStorage` key `kb-tutorial-v1 = 'done'` when closed/skipped); when
+  `localStorage` is unavailable it never auto-opens. Keep
+  `data-testid="tutorial*"` hooks stable for E2E.
 - No heavy UI component libraries or CSS frameworks. Styles live in
   `src/app.css` using the CSS custom properties from `docs/design-system.md`
   (dark-first, light via `data-theme="light"`).
@@ -127,8 +141,12 @@ No ad-hoc schema or endpoint drift. For **every** feature or behaviour change:
 - Frontend unit tests (`frontend/src/__tests__/`): Vitest, pure logic
   (shortcut resolution, editable-target detection, focus clamping).
 - E2E (`e2e/tests/board.spec.ts`): Playwright Chromium, serial, against a
-  freshly seeded `data/demo.db`; must cover keyboard flows, mouse drag & drop
-  and a mobile touch viewport (390×844) with persistence checks after reload.
+  freshly seeded `data/demo.db`; must cover keyboard flows, mouse drag & drop,
+  a mobile touch viewport (390×844) with persistence checks after reload, and
+  the cheat sheet + guided tutorial. Each test has a fresh browser context, so
+  the tutorial auto-opens on the first board visit: the shared `openDemoBoard`
+  helper dismisses it (`tutorial-skip`); tests that exercise the tutorial open
+  the board themselves.
 - Never weaken or delete a test to make a change pass; change the spec first
   if behaviour intentionally changes.
 
@@ -137,7 +155,11 @@ No ad-hoc schema or endpoint drift. For **every** feature or behaviour change:
 | Command | What it does |
 |---------|--------------|
 | `make setup` | Create `./data`, install frontend/e2e npm deps, install Playwright Chromium |
-| `make dev` | Run backend (`127.0.0.1:3100`) + Vite (`127.0.0.1:5174`) together |
+| `make dev` | Foreground: backend (`127.0.0.1:3100`) + Vite (`127.0.0.1:5174`); `Ctrl+C` stops both |
+| `make up` / `make down` | Start detached in the background / stop what make started (verified PIDs only) |
+| `make status` | Show registered instances and whether the ports are free |
+| `make demo-up` | Down + wipe local DBs + start detached with a fresh seeded demo board |
+| `make demo-reset` | Down + wipe local DBs/logs (clean slate for debugging) |
 | `make dev-back` / `make dev-front` | Run one side only |
 | `make test` | `test-unit` + `test-integration` |
 | `make test-e2e` | Fresh seeded DB, backend + frontend, Playwright, cleanup via `trap` |
@@ -147,9 +169,19 @@ No ad-hoc schema or endpoint drift. For **every** feature or behaviour change:
 
 - Default ports are `3100` (API) and `5174` (Vite) — deliberately away from
   3000/5173, which other local projects often use. They are overridable:
-  `make dev PORT=3200 FRONTEND_PORT=5180` (also works for `test-e2e`, `demo`).
-- Another project may already be using a port. **Never kill or disturb
-  processes you did not start.** Pick free ports via `PORT`/`FRONTEND_PORT`.
+  `make dev PORT=3200 FRONTEND_PORT=5180` (also works for `up`, `down`,
+  `status`, `demo-up`, `test-e2e`, `demo`).
+- Server lifecycle lives in `scripts/dev-stack.sh`. PIDs are stored in
+  `data/run/*.pid`; `make down` only signals a PID whose command line **and**
+  working directory prove it belongs to this repository (for old instances
+  without pid files it checks the listener on our port the same way).
+- **Never kill or disturb processes you did not start.** If a port is busy,
+  `make dev`/`up`/`demo-up`/`test-e2e` fail with a clear message and change
+  nothing: stop the KeyBoard with `make down`, or pick free ports via
+  `PORT`/`FRONTEND_PORT`. `make test-e2e`/`demo` must own their servers and a
+  fresh DB, so they refuse to run while anything is listening on those ports.
+- `make up`/`demo-up` log to `data/run/backend.log` and
+  `data/run/frontend.log`; `data/` is gitignored.
 - `SEED_DEMO=true make dev` seeds the demo board idempotently.
 - Linux first-time browser setup may need system libraries (Ubuntu 24.04):
   `sudo apt-get install -y libnss3 libnspr4 libasound2t64`; in CI the step
@@ -165,6 +197,7 @@ No ad-hoc schema or endpoint drift. For **every** feature or behaviour change:
 - [ ] OpenAPI annotations updated; `/openapi.json` is valid OpenAPI 3.1 and lists every route/schema.
 - [ ] Backend: no `unwrap`/`expect` in handlers, parameterized SQL, error envelope on every failure path.
 - [ ] Frontend: Runes only, strict TS, a11y (focus trap, restoration, ARIA, `data-focused`), 44px touch targets, Portuguese UI copy.
+- [ ] Shortcuts/UX changes reflected in the cheat sheet, help modal and tutorial steps; new layers wired into `layerOpen`, `closeTopLayer` and focus restoration.
 - [ ] Unit + integration + E2E tests added/updated and passing.
 - [ ] `make lint`, `make test` and `make test-e2e` (or `make demo`) green.
 - [ ] No secrets, local databases or generated artifacts staged.
